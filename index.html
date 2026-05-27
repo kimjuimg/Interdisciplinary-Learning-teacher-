@@ -7,10 +7,10 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:'Malgun Gothic',Arial,sans-serif;background:#0f172a;color:#e2e8f0;font-size:13px;}
-.top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;}
+.top-bar{background:#1e293b;border-bottom:1px solid #334155;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;position:sticky;top:0;z-index:10;}
 .top-title{font-size:16px;font-weight:700;color:#f1f5f9;}
 .top-sub{font-size:11px;color:#64748b;margin-top:2px;}
-.top-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.top-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .dot{width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;margin-right:4px;animation:blink 1.5s infinite;}
 @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
 .auto-label{font-size:11px;color:#64748b;}
@@ -19,6 +19,10 @@ body{font-family:'Malgun Gothic',Arial,sans-serif;background:#0f172a;color:#e2e8
 .tbtn.green{background:#16a34a;color:#fff;}
 .tbtn.amber{background:#d97706;color:#fff;}
 .tbtn:hover{opacity:0.85;}
+.status-bar{padding:7px 24px;font-size:12px;color:#64748b;border-bottom:1px solid #1e293b;}
+.status-bar.ok{color:#22c55e;}
+.status-bar.err{color:#ef4444;}
+.status-bar.loading{color:#60a5fa;}
 .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 24px;}
 .stat{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:14px 16px;}
 .stat .sl{font-size:11px;color:#64748b;margin-bottom:6px;}
@@ -55,7 +59,7 @@ tbody tr:hover td{background:#1a2535;cursor:pointer;}
 .mhead{padding:18px 22px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:flex-start;flex-shrink:0;}
 .mhead-t{font-size:15px;font-weight:700;color:#f1f5f9;}
 .mhead-s{font-size:11px;color:#64748b;margin-top:3px;}
-.mclose{background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;line-height:1;}
+.mclose{background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;}
 .mclose:hover{color:#f1f5f9;}
 .mbody{padding:18px 22px;overflow-y:auto;}
 .clinks{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #334155;}
@@ -70,9 +74,6 @@ tbody tr:hover td{background:#1a2535;cursor:pointer;}
 .dq{font-size:11px;color:#64748b;margin-bottom:3px;}
 .da{font-size:13px;color:#e2e8f0;line-height:1.7;}
 .da.empty{color:#475569;font-style:italic;}
-.status-bar{font-size:11px;padding:6px 24px;color:#64748b;border-bottom:1px solid #1e293b;}
-.status-bar.ok{color:#22c55e;}
-.status-bar.err{color:#ef4444;}
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@ tbody tr:hover td{background:#1a2535;cursor:pointer;}
   </div>
 </div>
 
-<div id="statusBar" class="status-bar">데이터 불러오는 중...</div>
+<div id="statusBar" class="status-bar loading">⏳ 데이터 불러오는 중...</div>
 
 <div class="stat-grid">
   <div class="stat"><div class="sl">제출 학생</div><div class="sv green" id="s_count">—</div></div>
@@ -141,7 +142,8 @@ tbody tr:hover td{background:#1a2535;cursor:pointer;}
 </div>
 
 <script>
-var SURL = 'https://script.google.com/macros/s/AKfycbw1fBCXLFw-k2p1awSh-RbnA_E5fvjnkCcSxpCRoGuIfNAdPOm17S6gVFYymnv2TYsr-A/exec';
+var SHEET_ID = '1i_ykAV4-1z3GZnt4yM3U5Awtijy0wKapsNFPIZc1RcU';
+var SHEET_URL = 'https://docs.google.com/spreadsheets/d/1i_ykAV4-1z3GZnt4yM3U5Awtijy0wKapsNFPIZc1RcU/edit';
 var TOTAL = 21;
 var allData = [];
 
@@ -160,75 +162,80 @@ function setStatus(msg, type) {
 }
 
 function loadData() {
-  setStatus('데이터 불러오는 중...');
-  var url = SURL + '?t=' + Date.now();
-  var xhr = new XMLHttpRequest();
-  xhr.open('GET', url, true);
-  xhr.onload = function() {
-    if (xhr.status === 200) {
-      try {
-        var json = JSON.parse(xhr.responseText);
-        if (json.data && json.data.length >= 1) {
-          var headers = json.data[0];
-          allData = [];
-          for (var i = 1; i < json.data.length; i++) {
-            var row = json.data[i];
-            var obj = {};
-            for (var j = 0; j < headers.length; j++) {
-              obj[headers[j]] = String(row[j] || '');
-            }
-            allData.push(obj);
-          }
-          setStatus('✅ ' + allData.length + '명의 답안이 로드됐습니다. 마지막 갱신: ' + new Date().toLocaleTimeString('ko-KR'), 'ok');
-        } else {
-          allData = [];
-          setStatus('데이터가 없습니다. 학생들이 아직 제출하지 않았거나 헤더만 있는 상태입니다.');
-        }
-        render();
-      } catch(e) {
-        setStatus('❌ 데이터 파싱 오류: ' + e.message, 'err');
-        console.error('파싱 오류:', e, xhr.responseText);
-      }
-    } else {
-      setStatus('❌ 서버 응답 오류: ' + xhr.status, 'err');
+  setStatus('⏳ 데이터 불러오는 중...', 'loading');
+  var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&t=' + Date.now();
+  var script = document.createElement('script');
+  script.src = url.replace('tqx=out:json', 'tqx=out:json&callback=handleData');
+  script.onerror = function() {
+    setStatus('❌ 구글 시트 연결 실패. 시트 공유 설정을 확인해주세요.', 'err');
+    showError();
+  };
+  document.head.appendChild(script);
+  setTimeout(function(){ document.head.removeChild(script); }, 5000);
+}
+
+function handleData(response) {
+  try {
+    if (!response || !response.table) {
+      setStatus('❌ 데이터 형식 오류', 'err');
+      showError();
+      return;
     }
-  };
-  xhr.onerror = function() {
-    setStatus('❌ 네트워크 오류 — 인터넷 연결을 확인하거나 새로고침해 주세요.', 'err');
-  };
-  xhr.send();
+    var table = response.table;
+    var cols = table.cols.map(function(c){ return c.label || ''; });
+    allData = [];
+    for (var i = 0; i < table.rows.length; i++) {
+      var row = table.rows[i];
+      if (!row || !row.c) continue;
+      var obj = {};
+      var hasData = false;
+      for (var j = 0; j < cols.length; j++) {
+        var cell = row.c[j];
+        var val = (cell && cell.v !== null && cell.v !== undefined) ? String(cell.v) : '';
+        obj[cols[j]] = val;
+        if (val) hasData = true;
+      }
+      if (hasData) allData.push(obj);
+    }
+    setStatus('✅ ' + allData.length + '명의 답안이 로드됐습니다. 마지막 갱신: ' + new Date().toLocaleTimeString('ko-KR'), 'ok');
+    render();
+  } catch(e) {
+    setStatus('❌ 오류: ' + e.message, 'err');
+    console.error(e);
+  }
+}
+
+function showError() {
+  document.getElementById('emptyBox').style.display = 'block';
+  document.getElementById('mainTable').style.display = 'none';
+  document.getElementById('emptyTitle').textContent = '데이터를 불러올 수 없습니다';
+  document.getElementById('emptyDesc').textContent = '구글 시트 공유 설정이 "링크가 있는 모든 사용자 — 뷰어"인지 확인해주세요.';
 }
 
 function render() {
   var q = document.getElementById('search').value.toLowerCase();
   var s = document.getElementById('sortBy').value;
-  var data = allData.filter(function(d) {
+  var data = allData.filter(function(d){
     return !q || (d['이름']||'').toLowerCase().indexOf(q) >= 0 || (d['학년반']||'').toLowerCase().indexOf(q) >= 0;
   });
-  if (s === 'name') {
-    data.sort(function(a,b){ return (a['이름']||'').localeCompare(b['이름']||''); });
-  } else if (s === 'class') {
-    data.sort(function(a,b){ return (a['학년반']||'').localeCompare(b['학년반']||'') || (a['번호']||'').localeCompare(b['번호']||''); });
-  } else {
-    data.sort(function(a,b){ return new Date(b['저장시간']) - new Date(a['저장시간']); });
-  }
+  if (s === 'name') data.sort(function(a,b){ return (a['이름']||'').localeCompare(b['이름']||''); });
+  else if (s === 'class') data.sort(function(a,b){ return (a['학년반']||'').localeCompare(b['학년반']||'')||(a['번호']||'').localeCompare(b['번호']||''); });
+  else data.sort(function(a,b){ return new Date(b['저장시간'])-new Date(a['저장시간']); });
 
   var linkCount = 0;
   for (var i = 0; i < allData.length; i++) {
-    if (allData[i]['CODAP링크1'] || allData[i]['CODAP링크2'] || allData[i]['CODAP링크3']) linkCount++;
+    if (allData[i]['CODAP링크1']||allData[i]['CODAP링크2']||allData[i]['CODAP링크3']) linkCount++;
   }
   document.getElementById('s_count').textContent = allData.length + '명';
   document.getElementById('s_remain').textContent = Math.max(0, TOTAL - allData.length) + '명';
   document.getElementById('s_links').textContent = linkCount + '명';
-
   if (allData.length > 0) {
-    var sorted = allData.slice().sort(function(a,b){ return new Date(b['저장시간']) - new Date(a['저장시간']); });
+    var sorted = allData.slice().sort(function(a,b){ return new Date(b['저장시간'])-new Date(a['저장시간']); });
     document.getElementById('s_last').textContent = sorted[0]['이름'] || '?';
   }
 
   var emptyBox = document.getElementById('emptyBox');
   var mainTable = document.getElementById('mainTable');
-
   if (data.length === 0) {
     emptyBox.style.display = 'block';
     mainTable.style.display = 'none';
@@ -249,69 +256,57 @@ function render() {
     rows += '<td>' + esc(d['학년반']||'—') + '</td>';
     rows += '<td>' + esc(d['번호']||'—') + '</td>';
     rows += '<td class="td-time">' + esc(d['저장시간']||'—') + '</td>';
-    rows += '<td>' + linkBtn(d['CODAP링크1'], '그래프1') + '</td>';
-    rows += '<td>' + linkBtn(d['CODAP링크2'], '그래프2') + '</td>';
-    rows += '<td>' + linkBtn(d['CODAP링크3'], '그래프3') + '</td>';
-    rows += '<td>' + badge(d['그래프2-점방향'], 'blue') + '</td>';
-    rows += '<td>' + badge(d['가장놀라운그래프'], 'purple') + '</td>';
-    rows += '<td class="td-ans">' + esc(trunc(d['더알고싶은것']||'', 20)) + '</td>';
+    rows += '<td>' + linkBtn(d['CODAP링크1'],'그래프1') + '</td>';
+    rows += '<td>' + linkBtn(d['CODAP링크2'],'그래프2') + '</td>';
+    rows += '<td>' + linkBtn(d['CODAP링크3'],'그래프3') + '</td>';
+    rows += '<td>' + badge(d['그래프2-점방향'],'blue') + '</td>';
+    rows += '<td>' + badge(d['가장놀라운그래프'],'purple') + '</td>';
+    rows += '<td class="td-ans">' + esc(trunc(d['더알고싶은것']||'',20)) + '</td>';
     rows += '</tr>';
   }
   document.getElementById('tbody').innerHTML = rows;
 }
 
-function esc(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function trunc(s, n) { return s.length > n ? s.slice(0, n) + '…' : s; }
-function linkBtn(url, label) {
-  if (url) return '<a href="' + esc(url) + '" target="_blank" class="lbtn has" onclick="event.stopPropagation()">🔗 ' + label + '</a>';
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function trunc(s,n){ return s.length>n ? s.slice(0,n)+'…' : s; }
+function linkBtn(url,label){
+  if(url) return '<a href="'+esc(url)+'" target="_blank" class="lbtn has" onclick="event.stopPropagation()">🔗 '+label+'</a>';
   return '<span class="lbtn no">미제출</span>';
 }
-function badge(s, c) {
-  if (s) return '<span class="bdg ' + c + '">' + esc(s) + '</span>';
+function badge(s,c){
+  if(s) return '<span class="bdg '+c+'">'+esc(s)+'</span>';
   return '<span class="bdg gray">미입력</span>';
 }
 
 function showDetail(idx) {
   var d = allData[idx];
   if (!d) return;
-  document.getElementById('mTitle').textContent = (d['학년반']||'') + ' ' + (d['번호']||'') + '번 ' + (d['이름']||'');
-  document.getElementById('mSub').textContent = '제출: ' + (d['저장시간']||'');
-
-  var html = '<div class="clinks"><div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">🔗 CODAP 그래프 링크</div>';
+  document.getElementById('mTitle').textContent = (d['학년반']||'')+' '+(d['번호']||'')+'번 '+(d['이름']||'');
+  document.getElementById('mSub').textContent = '제출: '+(d['저장시간']||'');
+  var html = '<div class="clinks"><div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:10px;">🔗 CODAP 그래프 링크</div>';
   var links = [['CODAP링크1','그래프 1'],['CODAP링크2','그래프 2'],['CODAP링크3','그래프 3']];
   for (var i = 0; i < links.length; i++) {
-    var key = links[i][0];
-    var label = links[i][1];
-    var url = d[key] || '';
-    html += '<div class="clrow">';
-    html += '<span class="cllabel">' + label + '</span>';
-    html += '<span class="clurl' + (url ? '' : ' empty') + '">' + esc(url || '제출하지 않음') + '</span>';
-    if (url) {
-      html += '<button class="clbtn" onclick="window.open('' + esc(url) + '','_blank')">🔍 열기</button>';
-    } else {
-      html += '<button class="clbtn" disabled>미제출</button>';
-    }
+    var url = d[links[i][0]] || '';
+    html += '<div class="clrow"><span class="cllabel">'+links[i][1]+'</span>';
+    html += '<span class="clurl'+(url?'':' empty')+'">'+esc(url||'제출하지 않음')+'</span>';
+    if (url) html += '<button class="clbtn" onclick="window.open(''+url+'','_blank')">🔍 열기</button>';
+    else html += '<button class="clbtn" disabled>미제출</button>';
     html += '</div>';
   }
   html += '</div>';
-
   for (var si = 0; si < SECS.length; si++) {
-    var sec = SECS[si];
-    html += '<div class="sec-t">' + sec.t + '</div>';
-    for (var ki = 0; ki < sec.k.length; ki++) {
-      var val = d[sec.k[ki]] || '';
-      html += '<div class="di"><div class="dq">' + sec.l[ki] + '</div>';
-      html += '<div class="da' + (val ? '' : ' empty') + '">' + esc(val || '미입력') + '</div></div>';
+    html += '<div class="sec-t">'+SECS[si].t+'</div>';
+    for (var ki = 0; ki < SECS[si].k.length; ki++) {
+      var val = d[SECS[si].k[ki]] || '';
+      html += '<div class="di"><div class="dq">'+SECS[si].l[ki]+'</div>';
+      html += '<div class="da'+(val?'':' empty')+'">'+esc(val||'미입력')+'</div></div>';
     }
   }
-
   document.getElementById('mBody').innerHTML = html;
   document.getElementById('modal').classList.add('open');
 }
 
-function closeModal() { document.getElementById('modal').classList.remove('open'); }
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
 document.getElementById('modal').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
 
 function exportCSV() {
@@ -320,17 +315,16 @@ function exportCSV() {
   var labels = ['제출시간','이름','학년반','번호','CODAP그래프1','CODAP그래프2','CODAP그래프3'];
   for (var si = 0; si < SECS.length; si++) {
     for (var ki = 0; ki < SECS[si].k.length; ki++) {
-      keys.push(SECS[si].k[ki]);
-      labels.push(SECS[si].l[ki]);
+      keys.push(SECS[si].k[ki]); labels.push(SECS[si].l[ki]);
     }
   }
-  var rows = allData.map(function(d) {
-    return keys.map(function(k) { return '"' + (d[k]||'').replace(/"/g,'""') + '"'; }).join(',');
+  var rows = allData.map(function(d){
+    return keys.map(function(k){ return '"'+(d[k]||'').replace(/"/g,'""')+'"'; }).join(',');
   });
-  var csv = '\uFEFF' + labels.map(function(l){ return '"'+l+'"'; }).join(',') + '\n' + rows.join('\n');
+  var csv = '\uFEFF'+labels.map(function(l){ return '"'+l+'"'; }).join(',')+'\n'+rows.join('\n');
   var a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  a.download = '학생답안_' + new Date().toLocaleDateString('ko-KR').replace(/\./g,'').replace(/ /g,'') + '.csv';
+  a.download = '학생답안_'+new Date().toLocaleDateString('ko-KR').replace(/\./g,'').replace(/ /g,'')+'.csv';
   a.click();
 }
 
